@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#232F6B">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Kurti Ledger — Fabric Stock</title>
+<style>
+  :root{
+    --indigo:#232F6B; --indigo-deep:#18214C; --kora:#F6F1E6; --kora-dark:#ECE4D2;
+    --ink:#25221B; --ink-soft:#6E6753; --marigold:#E8A020; --red:#B3261E; --green:#2E6B3A;
+    --rule:#D8CFBA; --card:#FFFDF7;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:var(--kora); color:var(--ink); font-size:16px;
+    display:flex; flex-direction:column; min-height:100dvh;
+  }
+  .num{font-variant-numeric:tabular-nums}
+
+  /* header */
+  header{
+    background:var(--indigo); color:#fff; padding:14px 16px 12px;
+    padding-top:calc(14px + env(safe-area-inset-top));
+  }
+  header h1{font-size:17px; font-weight:700; letter-spacing:.02em}
+  header .sub{font-size:12px; color:#B9C0E4; margin-top:2px}
+
+  /* tab views */
+  main{flex:1; overflow-y:auto; padding:14px 14px 90px}
+  .view{display:none}
+  .view.active{display:block}
+  h2{font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-soft);
+     margin:18px 0 8px; font-weight:700}
+  h2:first-child{margin-top:2px}
+
+  /* bottom nav */
+  nav{
+    position:fixed; bottom:0; left:0; right:0; display:flex;
+    background:var(--card); border-top:1.5px solid var(--rule);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  nav button{
+    flex:1; background:none; border:none; padding:10px 0 8px; font-size:12px;
+    color:var(--ink-soft); font-weight:600; cursor:pointer;
+  }
+  nav button .ic{display:block; font-size:20px; margin-bottom:2px}
+  nav button.on{color:var(--indigo)}
+  nav button.on .ic{transform:translateY(-1px)}
+
+  /* forms */
+  label{display:block; font-size:12.5px; font-weight:600; color:var(--ink-soft); margin:12px 0 4px}
+  input,select,textarea{
+    width:100%; padding:12px; font-size:16px; border:1.5px solid var(--rule);
+    border-radius:10px; background:var(--card); color:var(--ink); font-family:inherit;
+  }
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--indigo); outline-offset:1px; border-color:var(--indigo)}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .row3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px}
+  .btn{
+    display:block; width:100%; padding:14px; margin-top:16px; border:none; border-radius:12px;
+    background:var(--indigo); color:#fff; font-size:16px; font-weight:700; cursor:pointer;
+  }
+  .btn:active{background:var(--indigo-deep)}
+  .btn.ghost{background:transparent; color:var(--indigo); border:1.5px solid var(--indigo)}
+  .btn.small{width:auto; display:inline-block; padding:8px 14px; font-size:13.5px; margin-top:8px}
+  .btn.danger{background:var(--red)}
+
+  /* fabric line blocks in purchase form */
+  .lineblock{
+    border:1.5px solid var(--rule); border-left:4px solid var(--marigold);
+    border-radius:10px; padding:4px 12px 14px; margin-top:12px; background:var(--card);
+    position:relative;
+  }
+  .lineblock .rm{
+    position:absolute; top:8px; right:8px; background:none; border:none;
+    color:var(--red); font-size:13px; font-weight:700; cursor:pointer; padding:4px;
+  }
+  .lineblock h3{font-size:12px; color:var(--ink-soft); margin-top:10px; font-weight:700}
+
+  /* the ledger — signature element */
+  .ledger{background:var(--card); border:1.5px solid var(--rule); border-radius:12px; overflow:hidden}
+  .lrow{
+    display:flex; align-items:center; gap:10px; padding:12px 14px;
+    border-bottom:1px solid var(--rule); cursor:pointer;
+  }
+  .lrow:last-child{border-bottom:none}
+  .lrow .who{flex:1; min-width:0}
+  .lrow .code{font-weight:700; font-size:15.5px}
+  .lrow .meta{font-size:12px; color:var(--ink-soft); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .lrow .bal{text-align:right}
+  .lrow .bal .m{font-size:19px; font-weight:800; letter-spacing:-.01em}
+  .lrow .bal .u{font-size:11px; color:var(--ink-soft); font-weight:600}
+  .bal .m.low{color:var(--red)}
+  .lrow .chev{color:var(--rule); font-size:18px}
+
+  .detail{border-top:1.5px dashed var(--rule); background:var(--kora); padding:10px 14px; display:none}
+  .detail.open{display:block}
+  .detail .drow{display:flex; justify-content:space-between; font-size:13.5px; padding:4px 0}
+  .detail .drow b{font-weight:700}
+  .txn{font-size:12.5px; padding:6px 0; border-top:1px solid var(--rule); display:flex; gap:8px; align-items:baseline}
+  .txn .d{color:var(--ink-soft); white-space:nowrap}
+  .txn .what{flex:1}
+  .txn .amt{font-weight:700; white-space:nowrap}
+  .txn .amt.out{color:var(--red)} .txn .amt.in{color:var(--green)}
+  .txn .del{background:none;border:none;color:var(--ink-soft);font-size:15px;cursor:pointer;padding:0 2px}
+
+  /* issue meters readout */
+  .readout{
+    margin-top:14px; padding:14px; border-radius:12px; background:var(--indigo); color:#fff;
+    display:flex; justify-content:space-between; align-items:baseline;
+  }
+  .readout .lab{font-size:12.5px; color:#B9C0E4; font-weight:600}
+  .readout .val{font-size:24px; font-weight:800}
+  .readout.bad{background:var(--red)}
+  .hint{font-size:12.5px; color:var(--ink-soft); margin-top:8px; line-height:1.45}
+
+  /* search */
+  .search{position:sticky; top:0; z-index:5; background:var(--kora); padding-bottom:8px}
+
+  /* toast */
+  #toast{
+    position:fixed; left:50%; bottom:84px; transform:translateX(-50%) translateY(20px);
+    background:var(--ink); color:#fff; padding:10px 18px; border-radius:99px; font-size:14px;
+    opacity:0; pointer-events:none; transition:all .25s; z-index:50; max-width:90vw; text-align:center;
+  }
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+
+  /* simple list rows (suppliers/masters) */
+  .plain li{list-style:none; padding:11px 4px; border-bottom:1px solid var(--rule);
+    display:flex; justify-content:space-between; font-size:15px}
+  .empty{padding:26px 10px; text-align:center; color:var(--ink-soft); font-size:14px; line-height:1.5}
+  .pill{display:inline-block; font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px;
+    background:var(--kora-dark); color:var(--ink-soft); margin-left:6px}
+  @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Kurti Ledger</h1>
+  <div class="sub">Fabric stock — meters in, meters out, live balance</div>
+</header>
+
+<main>
+
+  <!-- ============ STOCK ============ -->
+  <section class="view active" id="v-stock">
+    <div class="search"><input id="stock-q" type="search" placeholder="Search rate code, colour, fabric…"></div>
+    <div class="ledger" id="stock-list"></div>
+    <div class="empty" id="stock-empty" style="display:none">
+      No fabric in stock yet.<br>Enter your first purchase bill from the <b>Purchase</b> tab.
+    </div>
+  </section>
+
+  <!-- ============ PURCHASE ============ -->
+  <section class="view" id="v-buy">
+    <h2>New purchase bill</h2>
+    <label>Supplier</label>
+    <div class="row2">
+      <select id="buy-supplier"></select>
+      <button class="btn ghost small" style="margin-top:0" onclick="quickAdd('suppliers','Supplier name', loadSupplierOptions)">+ New supplier</button>
+    </div>
+    <div class="row2">
+      <div><label>Bill date</label><input id="buy-date" type="date"></div>
+      <div><label>Bill no.</label><input id="buy-billno" placeholder="e.g. 4471"></div>
+    </div>
+
+    <div id="buy-lines"></div>
+    <button class="btn ghost" onclick="addLine()">+ Add fabric line</button>
+    <button class="btn" onclick="saveBill()">Save purchase bill</button>
+  </section>
+
+  <!-- ============ ISSUE ============ -->
+  <section class="view" id="v-issue">
+    <h2>Issue fabric to master</h2>
+    <label>Fabric (rate code · colour · balance)</label>
+    <select id="is-fabric"></select>
+    <div class="row2">
+      <div><label>Issue date</label><input id="is-date" type="date"></div>
+      <div><label>Design code</label><input id="is-design" placeholder="e.g. SS 20316"></div>
+    </div>
+    <div class="row2">
+      <div><label>Component</label>
+        <select id="is-comp">
+          <option>TOP</option><option>BOTTOM</option><option>DUPATTA</option><option>LINING</option>
+        </select>
+      </div>
+      <div><label>Master</label><select id="is-master"></select></div>
+    </div>
+    <button class="btn ghost small" onclick="quickAdd('masters','Master name', loadMasterOptions)">+ New master</button>
+    <div class="row2">
+      <div><label>Pieces planned</label><input id="is-pcs" type="number" inputmode="numeric" min="1" placeholder="e.g. 100"></div>
+      <div><label>Average (mts/pc)</label><input id="is-avg" type="number" inputmode="decimal" step="0.001" min="0" placeholder="e.g. 1.3"></div>
+    </div>
+
+    <div class="readout" id="is-readout">
+      <span class="lab">Meters to issue (pcs × avg)</span>
+      <span class="val num" id="is-meters">0.00 m</span>
+    </div>
+    <p class="hint">Meters are always calculated — never typed. The amount is deducted from this fabric's pooled balance the moment you save.</p>
+    <button class="btn" id="is-save" onclick="saveIssue()">Issue fabric</button>
+  </section>
+
+  <!-- ============ MORE ============ -->
+  <section class="view" id="v-more">
+    <h2>Fabric return (rare)</h2>
+    <p class="hint" style="margin-top:0">Only for issued fabric that came back untouched and is physically back in your stock. It adds back to that fabric's balance.</p>
+    <label>Fabric</label>
+    <select id="rt-fabric"></select>
+    <div class="row2">
+      <div><label>Return date</label><input id="rt-date" type="date"></div>
+      <div><label>Meters returned</label><input id="rt-mts" type="number" inputmode="decimal" step="0.01" min="0" placeholder="e.g. 25.5"></div>
+    </div>
+    <label>Note (which master / design)</label>
+    <input id="rt-note" placeholder="optional">
+    <button class="btn" onclick="saveReturn()">Add return to stock</button>
+
+    <h2>Suppliers</h2>
+    <ul class="plain" id="list-suppliers"></ul>
+    <button class="btn ghost small" onclick="quickAdd('suppliers','Supplier name', renderMore)">+ Add supplier</button>
+
+    <h2>Masters</h2>
+    <ul class="plain" id="list-masters"></ul>
+    <button class="btn ghost small" onclick="quickAdd('masters','Master name', renderMore)">+ Add master</button>
+
+    <h2>Backup</h2>
+    <p class="hint" style="margin-top:0">All data lives only on this phone. Take a backup regularly and send the file to yourself (WhatsApp / Drive / email). If the phone is lost, the last backup is all that survives.</p>
+    <button class="btn" onclick="exportBackup()">Download backup file</button>
+    <label style="margin-top:14px">Restore from backup file</label>
+    <input type="file" id="restore-file" accept=".json,application/json">
+    <button class="btn danger" onclick="restoreBackup()">Restore (replaces all current data)</button>
+    <p class="hint num" id="data-counts"></p>
+  </section>
+
+</main>
+
+<nav>
+  <button data-v="v-stock" class="on"><span class="ic">▦</span>Stock</button>
+  <button data-v="v-buy"><span class="ic">↧</span>Purchase</button>
+  <button data-v="v-issue"><span class="ic">✂</span>Issue</button>
+  <button data-v="v-more"><span class="ic">⋯</span>More</button>
+</nav>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ============================================================
+   Kurti Ledger — Phase 1: Fabric Stock Ledger (Module 1)
+   Locked rules enforced here:
+   - Purchase = one bill, many fabric lines; each line = ONE pooled total (no thans).
+   - Issue meters = pcs × average, computed only, never typed.
+   - Issue deducts straight from the fabric line's pooled balance; blocked if insufficient.
+   - Returns (rare) add back. Balance = total_in − Σissues + Σreturns, always computed.
+   - No financials beyond rate/m (internal). No payments/credit anywhere.
+   ============================================================ */
+
+const BASE_TYPES = ['COTTON','MAL','RAYON','PST','VATIGUN','CHANDERI','ROMAN'];
+const FINISHES   = ['PLAIN','PRINTED','DYED','BLEND'];
+const STORES     = ['suppliers','masters','bills','lots','issues','returns'];
+
+let db;
+function openDB(){
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open('kurti_ledger', 1);
+    rq.onupgradeneeded = () => {
+      const d = rq.result;
+      STORES.forEach(s => { if(!d.objectStoreNames.contains(s)) d.createObjectStore(s, {keyPath:'id', autoIncrement:true}); });
+    };
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror   = () => rej(rq.error);
+  });
+}
+function dbAll(store){
+  return new Promise((res, rej) => {
+    const rq = db.transaction(store).objectStore(store).getAll();
+    rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+  });
+}
+function dbAdd(store, obj){
+  return new Promise((res, rej) => {
+    obj.created_at = obj.created_at || new Date().toISOString();
+    const rq = db.transaction(store,'readwrite').objectStore(store).add(obj);
+    rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+  });
+}
+function dbDel(store, id){
+  return new Promise((res, rej) => {
+    const rq = db.transaction(store,'readwrite').objectStore(store).delete(id);
+    rq.onsuccess = () => res(); rq.onerror = () => rej(rq.error);
+  });
+}
+function dbClear(store){
+  return new Promise((res, rej) => {
+    const rq = db.transaction(store,'readwrite').objectStore(store).clear();
+    rq.onsuccess = () => res(); rq.onerror = () => rej(rq.error);
+  });
+}
+
+/* ---------- in-memory cache, reloaded after every write ---------- */
+let D = {suppliers:[], masters:[], bills:[], lots:[], issues:[], returns:[]};
+async function refresh(){
+  for(const s of STORES) D[s] = await dbAll(s);
+  renderStock(); loadSupplierOptions(); loadMasterOptions(); loadFabricOptions(); renderMore();
+}
+
+/* ---------- balance math: THE rule ---------- */
+function balanceOf(lotId){
+  const lot = D.lots.find(l => l.id === lotId); if(!lot) return 0;
+  const out = D.issues .filter(i => i.fabric_lot_id === lotId).reduce((s,i) => s + i.meters, 0);
+  const ret = D.returns.filter(r => r.fabric_lot_id === lotId).reduce((s,r) => s + r.meters, 0);
+  return +(lot.total_meters_in - out + ret).toFixed(2);
+}
+const fmtM = m => (Math.round(m*100)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtD = iso => { const [y,mo,d] = iso.split('-'); return `${d}/${mo}/${y.slice(2)}`; };
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg){
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  b.classList.add('on');
+  document.getElementById(b.dataset.v).classList.add('active');
+  document.querySelector('main').scrollTop = 0;
+});
+
+/* ============================================================ STOCK */
+function renderStock(){
+  const q = document.getElementById('stock-q').value.trim().toLowerCase();
+  const list = document.getElementById('stock-list');
+  const rows = D.lots
+    .map(l => ({...l, bal: balanceOf(l.id)}))
+    .filter(l => !q || [l.rate_code,l.colour,l.base_type,l.finish,l.supplier_fabric_name].join(' ').toLowerCase().includes(q))
+    .sort((a,b) => (a.rate_code+a.colour).localeCompare(b.rate_code+b.colour));
+
+  document.getElementById('stock-empty').style.display = rows.length ? 'none' : 'block';
+  list.innerHTML = '';
+  rows.forEach(l => {
+    const bill = D.bills.find(b => b.id === l.bill_id) || {};
+    const sup  = D.suppliers.find(s => s.id === bill.supplier_id);
+    const row = document.createElement('div');
+    row.innerHTML = `
+      <div class="lrow" onclick="this.nextElementSibling.classList.toggle('open')">
+        <div class="who">
+          <div class="code">${esc(l.rate_code)} <span style="font-weight:600">· ${esc(l.colour)}</span></div>
+          <div class="meta">${esc(l.base_type)} ${esc(l.finish)} · ${esc(l.panna)} panna${sup ? ' · ' + esc(sup.name) : ''}</div>
+        </div>
+        <div class="bal">
+          <div class="m num ${l.bal <= 0 ? 'low' : ''}">${fmtM(l.bal)}</div>
+          <div class="u">mts left</div>
+        </div>
+        <div class="chev">›</div>
+      </div>
+      <div class="detail">${detailHTML(l)}</div>`;
+    list.appendChild(row);
+  });
+}
+function detailHTML(l){
+  const issues  = D.issues .filter(i => i.fabric_lot_id === l.id);
+  const returns = D.returns.filter(r => r.fabric_lot_id === l.id);
+  const out = issues.reduce((s,i) => s + i.meters, 0);
+  const ret = returns.reduce((s,r) => s + r.meters, 0);
+  let h = `
+    <div class="drow"><span>Purchased in</span><b class="num">${fmtM(l.total_meters_in)} m @ ₹${l.rate_per_meter}/m</b></div>
+    <div class="drow"><span>Issued out</span><b class="num">${fmtM(out)} m</b></div>
+    ${ret ? `<div class="drow"><span>Returned back</span><b class="num">${fmtM(ret)} m</b></div>` : ''}
+    <div class="drow"><span>Balance</span><b class="num">${fmtM(balanceOf(l.id))} m</b></div>`;
+  const txns = [
+    ...issues .map(i => ({...i, kind:'issue'})),
+    ...returns.map(r => ({...r, kind:'return'}))
+  ].sort((a,b) => (b.date||'').localeCompare(a.date||''));
+  if(txns.length){
+    h += `<div style="margin-top:8px">`;
+    txns.forEach(t => {
+      if(t.kind === 'issue'){
+        const m = D.masters.find(x => x.id === t.master_id);
+        h += `<div class="txn"><span class="d num">${fmtD(t.date)}</span>
+              <span class="what">${esc(t.design_code)} · ${esc(t.component)} · ${m ? esc(m.name) : '—'} · <span class="num">${t.pcs} pc × ${t.average}</span></span>
+              <span class="amt out num">− ${fmtM(t.meters)} m</span>
+              <button class="del" onclick="delTxn('issues',${t.id})" aria-label="Delete issue">✕</button></div>`;
+      } else {
+        h += `<div class="txn"><span class="d num">${fmtD(t.date)}</span>
+              <span class="what">Return${t.note ? ' · ' + esc(t.note) : ''}</span>
+              <span class="amt in num">+ ${fmtM(t.meters)} m</span>
+              <button class="del" onclick="delTxn('returns',${t.id})" aria-label="Delete return">✕</button></div>`;
+      }
+    });
+    h += `</div>`;
+  }
+  h += `<button class="btn ghost small danger-line" style="color:var(--red);border-color:var(--red)" onclick="delLot(${l.id})">Delete this fabric line</button>`;
+  return h;
+}
+async function delTxn(store, id){
+  if(!confirm('Delete this entry? The balance will recalculate.')) return;
+  await dbDel(store, id); await refresh(); toast('Entry deleted');
+}
+async function delLot(id){
+  const used = D.issues.some(i => i.fabric_lot_id === id) || D.returns.some(r => r.fabric_lot_id === id);
+  if(used){ alert('This fabric has issues or returns against it. Delete those entries first.'); return; }
+  if(!confirm('Delete this fabric line from stock?')) return;
+  await dbDel('lots', id); await refresh(); toast('Fabric line deleted');
+}
+document.getElementById('stock-q').addEventListener('input', renderStock);
+
+/* ============================================================ PURCHASE */
+function lineHTML(n){
+  return `
+  <div class="lineblock" data-line>
+    <button class="rm" onclick="this.closest('[data-line]').remove()">remove</button>
+    <h3>Fabric line ${n}</h3>
+    <div class="row2">
+      <div><label>Base type</label><select data-f="base_type">${BASE_TYPES.map(b=>`<option>${b}</option>`).join('')}</select></div>
+      <div><label>Finish</label><select data-f="finish">${FINISHES.map(f=>`<option>${f}</option>`).join('')}</select></div>
+    </div>
+    <label>Supplier's fabric name (reference)</label>
+    <input data-f="supplier_fabric_name" placeholder="optional">
+    <div class="row2">
+      <div><label>Rate code (internal)</label><input data-f="rate_code" placeholder="e.g. R-54" autocapitalize="characters"></div>
+      <div><label>Colour</label><input data-f="colour" placeholder="e.g. Maroon"></div>
+    </div>
+    <div class="row3">
+      <div><label>Panna</label><input data-f="panna" placeholder='54"'></div>
+      <div><label>Rate ₹/m</label><input data-f="rate_per_meter" type="number" inputmode="decimal" step="0.01" min="0"></div>
+      <div><label>Total mts</label><input data-f="total_meters_in" type="number" inputmode="decimal" step="0.01" min="0" placeholder="e.g. 380"></div>
+    </div>
+  </div>`;
+}
+function addLine(){
+  const wrap = document.getElementById('buy-lines');
+  const n = wrap.querySelectorAll('[data-line]').length + 1;
+  wrap.insertAdjacentHTML('beforeend', lineHTML(n));
+}
+function loadSupplierOptions(){
+  const sel = document.getElementById('buy-supplier');
+  sel.innerHTML = D.suppliers.length
+    ? D.suppliers.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')
+    : '<option value="">— add a supplier first —</option>';
+}
+async function saveBill(){
+  const supplier_id = +document.getElementById('buy-supplier').value;
+  const date   = document.getElementById('buy-date').value;
+  const billno = document.getElementById('buy-billno').value.trim();
+  if(!supplier_id){ alert('Pick or add a supplier.'); return; }
+  if(!date){ alert('Bill date is required.'); return; }
+  const blocks = [...document.querySelectorAll('#buy-lines [data-line]')];
+  if(!blocks.length){ alert('Add at least one fabric line.'); return; }
+
+  const lines = [];
+  for(const [ix, b] of blocks.entries()){
+    const g = f => b.querySelector(`[data-f="${f}"]`).value.trim();
+    const line = {
+      base_type:g('base_type'), finish:g('finish'),
+      supplier_fabric_name:g('supplier_fabric_name'),
+      rate_code:g('rate_code').toUpperCase(), colour:g('colour'),
+      panna:g('panna'), rate_per_meter:+g('rate_per_meter'), total_meters_in:+g('total_meters_in')
+    };
+    if(!line.rate_code || !line.colour || !line.panna || !(line.rate_per_meter > 0) || !(line.total_meters_in > 0)){
+      alert(`Fabric line ${ix+1}: rate code, colour, panna, rate and total mts are all required.`); return;
+    }
+    lines.push(line);
+  }
+  const bill_id = await dbAdd('bills', {supplier_id, date, bill_no:billno});
+  for(const line of lines) await dbAdd('lots', {...line, bill_id});
+  document.getElementById('buy-lines').innerHTML = '';
+  document.getElementById('buy-billno').value = '';
+  addLine();
+  await refresh();
+  toast(`Bill saved — ${lines.length} fabric line${lines.length>1?'s':''} added to stock`);
+}
+
+/* ============================================================ ISSUE */
+function loadFabricOptions(){
+  const opts = D.lots
+    .map(l => ({...l, bal: balanceOf(l.id)}))
+    .sort((a,b) => (a.rate_code+a.colour).localeCompare(b.rate_code+b.colour))
+    .map(l => `<option value="${l.id}">${esc(l.rate_code)} · ${esc(l.colour)} · ${fmtM(l.bal)} m left</option>`)
+    .join('');
+  document.getElementById('is-fabric').innerHTML = opts || '<option value="">— no fabric in stock —</option>';
+  document.getElementById('rt-fabric').innerHTML = opts || '<option value="">— no fabric in stock —</option>';
+}
+function loadMasterOptions(){
+  const sel = document.getElementById('is-master');
+  sel.innerHTML = D.masters.length
+    ? D.masters.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')
+    : '<option value="">— add a master first —</option>';
+}
+function issueMeters(){
+  const pcs = +document.getElementById('is-pcs').value;
+  const avg = +document.getElementById('is-avg').value;
+  return (pcs > 0 && avg > 0) ? +(pcs*avg).toFixed(2) : 0;
+}
+function paintReadout(){
+  const m = issueMeters();
+  const lotId = +document.getElementById('is-fabric').value;
+  const bal = lotId ? balanceOf(lotId) : 0;
+  const el = document.getElementById('is-readout');
+  document.getElementById('is-meters').textContent = fmtM(m) + ' m';
+  el.classList.toggle('bad', m > 0 && m > bal);
+  el.querySelector('.lab').textContent = (m > 0 && m > bal)
+    ? `Only ${fmtM(bal)} m left — not enough`
+    : 'Meters to issue (pcs × avg)';
+}
+['is-pcs','is-avg','is-fabric'].forEach(id => document.getElementById(id).addEventListener('input', paintReadout));
+async function saveIssue(){
+  const fabric_lot_id = +document.getElementById('is-fabric').value;
+  const date   = document.getElementById('is-date').value;
+  const design = document.getElementById('is-design').value.trim().toUpperCase();
+  const comp   = document.getElementById('is-comp').value;
+  const master_id = +document.getElementById('is-master').value;
+  const pcs = +document.getElementById('is-pcs').value;
+  const avg = +document.getElementById('is-avg').value;
+  const meters = issueMeters();
+
+  if(!fabric_lot_id){ alert('Pick the fabric.'); return; }
+  if(!date){ alert('Issue date is required.'); return; }
+  if(!design){ alert('Design code is required.'); return; }
+  if(!master_id){ alert('Pick or add a master.'); return; }
+  if(!(pcs > 0) || !(avg > 0)){ alert('Pieces and average are both required.'); return; }
+  const bal = balanceOf(fabric_lot_id);
+  if(meters > bal){
+    alert(`Not enough fabric. Balance is ${fmtM(bal)} m, this issue needs ${fmtM(meters)} m.`);
+    return;
+  }
+  await dbAdd('issues', {fabric_lot_id, date, design_code:design, component:comp, master_id, pcs, average:avg, meters});
+  document.getElementById('is-pcs').value = '';
+  document.getElementById('is-avg').value = '';
+  paintReadout();
+  await refresh();
+  toast(`Issued ${fmtM(meters)} m — balance now ${fmtM(balanceOf(fabric_lot_id))} m`);
+}
+
+/* ============================================================ RETURNS */
+async function saveReturn(){
+  const fabric_lot_id = +document.getElementById('rt-fabric').value;
+  const date = document.getElementById('rt-date').value;
+  const mts  = +document.getElementById('rt-mts').value;
+  const note = document.getElementById('rt-note').value.trim();
+  if(!fabric_lot_id){ alert('Pick the fabric.'); return; }
+  if(!date){ alert('Return date is required.'); return; }
+  if(!(mts > 0)){ alert('Meters returned must be more than 0.'); return; }
+  await dbAdd('returns', {fabric_lot_id, date, meters:mts, note});
+  document.getElementById('rt-mts').value = ''; document.getElementById('rt-note').value = '';
+  await refresh();
+  toast(`Added ${fmtM(mts)} m back to stock`);
+}
+
+/* ============================================================ MORE / lists */
+function renderMore(){
+  document.getElementById('list-suppliers').innerHTML =
+    D.suppliers.map(s => `<li>${esc(s.name)}</li>`).join('') || '<li style="color:var(--ink-soft)">none yet</li>';
+  document.getElementById('list-masters').innerHTML =
+    D.masters.map(m => `<li>${esc(m.name)}</li>`).join('') || '<li style="color:var(--ink-soft)">none yet</li>';
+  document.getElementById('data-counts').textContent =
+    `On this phone: ${D.bills.length} bills · ${D.lots.length} fabric lines · ${D.issues.length} issues · ${D.returns.length} returns`;
+}
+async function quickAdd(store, promptLabel, after){
+  const name = prompt(promptLabel);
+  if(!name || !name.trim()) return;
+  const clean = name.trim();
+  if(D[store].some(x => x.name.toLowerCase() === clean.toLowerCase())){ toast('Already exists'); return; }
+  await dbAdd(store, {name: clean});
+  D[store] = await dbAll(store);
+  after(); loadFabricOptions();
+  toast(`Added ${clean}`);
+}
+
+/* ============================================================ BACKUP */
+function exportBackup(){
+  const payload = {app:'kurti_ledger', version:1, exported_at:new Date().toISOString(), data:D};
+  const blob = new Blob([JSON.stringify(payload)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const d = new Date().toISOString().slice(0,10);
+  a.download = `kurti-ledger-backup-${d}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('Backup downloaded — now send it to yourself');
+}
+async function restoreBackup(){
+  const f = document.getElementById('restore-file').files[0];
+  if(!f){ alert('Choose a backup file first.'); return; }
+  if(!confirm('This replaces ALL data on this phone with the backup. Continue?')) return;
+  let payload;
+  try{ payload = JSON.parse(await f.text()); }
+  catch{ alert('That file is not a valid backup.'); return; }
+  if(payload.app !== 'kurti_ledger' || !payload.data){ alert('That file is not a Kurti Ledger backup.'); return; }
+  for(const s of STORES){
+    await dbClear(s);
+    for(const row of (payload.data[s] || [])){
+      await new Promise((res, rej) => {
+        const rq = db.transaction(s,'readwrite').objectStore(s).put(row);
+        rq.onsuccess = () => res(); rq.onerror = () => rej(rq.error);
+      });
+    }
+  }
+  await refresh();
+  toast('Restored from backup');
+}
+
+/* ---------- misc ---------- */
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function today(){ return new Date().toISOString().slice(0,10); }
+
+/* ---------- boot ---------- */
+(async function(){
+  db = await openDB();
+  document.getElementById('buy-date').value = today();
+  document.getElementById('is-date').value  = today();
+  document.getElementById('rt-date').value  = today();
+  addLine();
+  await refresh();
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js').catch(()=>{ /* file:// or unsupported — app still works */ });
+  }
+})();
+</script>
+</body>
+</html>
